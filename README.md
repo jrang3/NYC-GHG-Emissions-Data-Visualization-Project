@@ -1,0 +1,165 @@
+# NYC Building Emissions
+
+A 3D map of greenhouse gas emissions for every large building in New York City,
+built from the city's Local Law 84 disclosure data. Buildings are coloured by
+how much they emit relative to every other building in the city; clicking one
+opens its full record for 2022, 2023 and 2024.
+
+Everything is static — a folder of JSON files and a React app. There is no
+server and no database at runtime.
+
+---
+
+## Running it
+
+**Requirements:** Node 20+ and Python 3.11+. Nothing else.
+
+```bash
+cd web
+npm install
+npm run dev          # http://localhost:5173
+```
+
+That is all you need if `web/public/` already has its five `.json` files. They
+are the output of the pipeline below, and they are what the app actually reads.
+
+```bash
+npm run build        # production build into web/dist
+npm run preview      # serve that build locally
+```
+
+**Debug flag:** append `?basemap=1` to hide everything the app draws and show
+the basemap's own buildings with no height cap. Useful for telling our geometry
+apart from the background's.
+
+---
+
+## Rebuilding the data
+
+Six stages, run in order from the project root. Each writes into
+`web/public/`, and each caches its downloads under `pipeline/cache/` so a
+re-run is cheap. Stages 3-6 talk to public APIs and take a few minutes each.
+
+```bash
+python3 pipeline/build_db.py              # CSV      -> pipeline/ll84.db
+python3 pipeline/export.py                # database -> web/public/buildings.json
+python3 pipeline/fetch_footprints.py      # DOB      -> web/public/footprints.json
+python3 pipeline/fetch_building_parts.py  # OSM      -> web/public/parts.json
+python3 pipeline/fetch_tall_context.py    # DOB+OSM  -> web/public/context.json
+python3 pipeline/fetch_named_buildings.py # OSM      -> web/public/names.json
+```
+
+Stage 5 depends on stage 3's output and stage 4's cache; stage 6 depends on
+stage 3. Running them out of order will tell you what is missing rather than
+producing something wrong.
+
+`pip install certifi` if HTTPS requests fail with `CERTIFICATE_VERIFY_FAILED` —
+python.org builds on macOS ship without a usable CA bundle.
+
+### What each file is
+
+| File | MB | Holds | From |
+|---|---|---|---|
+| `buildings.json` | 25.4 | 34,725 properties: emissions, percentiles, benchmarks | LL84 |
+| `footprints.json` | 27.3 | 49,986 outlines with roof heights | DOB |
+| `parts.json` | 2.9 | 11,586 setback slabs on 2,013 buildings | OSM |
+| `context.json` | 0.9 | 1,419 tall buildings that file nothing | DOB + OSM |
+| `names.json` | 0.9 | 17,033 building names, for search | OSM |
+
+---
+
+## Where the data comes from
+
+**1. Emissions — NYC Local Law 84 disclosure**
+<https://data.cityofnewyork.us/Environment/NYC-Building-Energy-and-Water-Data-Disclosure-for-L/usc3-8zwd>
+
+Owners of buildings over 25,000 ft² report their energy and water use each year
+through ENERGY STAR Portfolio Manager, and the city publishes it. 265 columns,
+103,259 rows covering CY2022-2024.
+
+The CSV is 353 MB, past GitHub's 100 MB file limit, so it is **not in this
+repository**. Download it from the link above with Export -> CSV and drop it in
+the project root; `build_db.py` finds it by name and keeps 28 of its columns.
+You only need it to re-run stages 1 and 2 — the app itself reads
+`web/public/buildings.json`, which is committed.
+
+**2. Building footprints — NYC Department of Buildings**
+<https://data.cityofnewyork.us/City-Government/Building-Footprints/5zhs-2jue>
+API: `https://data.cityofnewyork.us/resource/5zhs-2jue.json`
+
+Every building in the city — 1,083,026 of them — as a polygon with a roof
+height, keyed by BIN. This is what tells the map where each building is and how
+tall it stands. It carries no addresses and no names, only identifiers.
+
+**3. OpenStreetMap — via Overpass**
+API: `https://overpass-api.de/api/interpreter`
+Browse it at <https://overpass-turbo.eu> or <https://www.openstreetmap.org>
+
+Used for two unrelated things. `building:part` shapes give the ~1,700 buildings
+that have them their real silhouette — the Empire State Building's ten stacked
+sections up to the 443 m mast, One World Trade Center's taper and spire —
+instead of a plain box at DOB's roof height. Separately, `name` tags give 17,033
+buildings a searchable name, which LL84 only provides for buildings that file.
+
+Opening the Overpass URL in a browser returns `406 Not Acceptable`; it is an API
+that needs a query, not a page.
+
+**4. NYC GeoSearch — address lookup, at runtime**
+<https://geosearch.planninglabs.nyc/>
+
+The only live call the app makes. Turns typed text into a coordinate and a BIN,
+which is how searching an address finds a building whose filed name is spelled
+differently. Free, no API key, and it does go down.
+
+**5. CARTO dark-matter basemap** — <https://carto.com/basemaps/>
+The streets, labels and grey scenery buildings. Also derived from OpenStreetMap.
+
+### How they join
+
+```
+LL84 row ──BIN──▶ DOB footprint ──▶ coordinates + height ──▶ drawn and coloured
+                        │
+OSM parts ──centre inside the outline──▶ setbacks
+```
+
+BIN — the city's Building Identification Number — is the key that makes this
+work. LL84 publishes it, DOB is keyed by it, GeoSearch returns it. OSM has no
+BINs, so its shapes are matched geometrically instead, which only works because
+DOB has already established which patch of ground is which building.
+
+---
+
+## Things to know before reading the map
+
+**A row is a property, not a building.** One filing can cover a whole campus:
+Independence Plaza is nine buildings under a single record, and its 8,072 t CO₂e
+is the total for all of them. Selecting it lights up all nine. 17,253 child rows
+are dropped in favour of their parents to avoid counting the same energy twice.
+
+**CY2024 is a bulk snapshot.** All 39,090 rows for that year share one
+generation date — 30 August 2025, at midnight — and none carries a submission
+date. 2022 and 2023 were filed building by building, with real timestamps.
+
+**Not every building has a figure.** 3,186 rows are dropped for having no GHG
+value at all, 2,544 for having no usable location, and 691 properties have no
+footprint to draw, so nothing highlights when you select them. The panel says so
+rather than leaving it a mystery.
+
+**Colour is rank, not value.** The largest emitter is 1.9 million tonnes against
+a median of 320, so mapping value onto the ramp directly would render 99% of the
+city as one flat colour. Position on the ramp is the building's percentile.
+
+**Grey means two different things.** The lighter blue-grey is a building we hold
+a record for that did not report in the year on screen. The darker slate is the
+basemap's own scenery, which we know nothing about and cannot click.
+
+**The basemap lags new construction.** Its tiles come from an older
+OpenStreetMap snapshot, so 210 tall buildings finished in 2024-2026 are missing
+from it — which is why `context.json` exists rather than simply letting the
+basemap draw everything over 30 m.
+
+**Property names are typed by the filer.** Roughly a fifth lead with a landlord
+or managing agent's tag, so the Empire State Building files as "ESRT - Empire
+State Building". Only all-caps prefixes are stripped for display, in
+`web/src/names.js`; title-case ones are left alone because at that casing a tag
+is indistinguishable from a development's actual name.

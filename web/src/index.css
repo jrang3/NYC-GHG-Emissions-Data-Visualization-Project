@@ -1,0 +1,543 @@
+:root {
+  color-scheme: dark;
+  --ground: #0b0e13;
+  --ink: #e9edf3;
+  --ink-2: #9aa6b6;
+  --hair: #262d39;
+  --panel: #151a22;
+  --sans: "Archivo", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+/* dvh so mobile browser chrome does not push the map past the viewport;
+   overflow hidden so nothing can scroll the fixed furniture out of view */
+html, body, #root { height: 100dvh; overflow: hidden; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+
+.hud {
+  position: absolute;
+  bottom: 26px;
+  left: 14px;
+  z-index: 2;
+  background: rgba(11, 14, 19, 0.78);
+  border: 1px solid var(--hair);
+  border-radius: 7px;
+  padding: 9px 12px;
+  backdrop-filter: blur(6px);
+  /* The legend sits over the map and you should be able to drag through it.
+     Only the pieces that are genuinely interactive opt back in. */
+  pointer-events: none;
+}
+
+.hud-title {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.hud-note { font-size: 12.5px; color: var(--ink); margin-top: 3px; }
+.hud-note[data-status^="error"] { color: #ec8478; }
+
+/* MapLibre's own chrome, toned down to match */
+.maplibregl-ctrl-group {
+  background: var(--panel) !important;
+  border: 1px solid var(--hair) !important;
+}
+.maplibregl-ctrl-group button + button { border-top: 1px solid var(--hair) !important; }
+.maplibregl-ctrl-icon { filter: invert(0.85); }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+
+
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.row code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+  text-align: right;
+}
+
+.hud { max-width: 420px; }
+.hud-name { font-weight: 600; margin-bottom: 6px; }
+
+.legend-strip { display: flex; gap: 2px; margin-top: 10px; }
+.legend-strip i { flex: 1; height: 9px; border-radius: 1.5px; }
+.legend-ends {
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 9.5px; color: var(--muted); margin-top: 4px;
+}
+
+/* ---- top control bar ---- */
+.controls {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  background: rgba(11, 14, 19, 0.82);
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  padding: 9px 12px;
+  backdrop-filter: blur(6px);
+}
+
+.seg-group { display: flex; align-items: center; gap: 9px; }
+.seg-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+}
+.seg button {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: #4fb3cc; color: #08222a; font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid #4fb3cc; outline-offset: 2px; }
+
+/* ---- legend ---- */
+.legend-scale {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.legend-unit {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  text-align: right;
+  margin-top: 2px;
+}
+.legend-nodata {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+}
+.legend-nodata i { width: 11px; height: 11px; border-radius: 2px; display: block; }
+
+/* ---- layout: map, and a docked panel when something is selected ---- */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 100dvh;      /* explicit, so absolutely-positioned
+                                      children cannot collapse the row */
+  height: 100dvh;
+  overflow: hidden;
+}
+.stage.with-panel { grid-template-columns: minmax(0, 1fr) 384px; }
+.map-wrap { position: relative; min-width: 0; min-height: 0; height: 100%; }
+.map { position: absolute; inset: 0; }
+@media (max-width: 900px) { .stage.with-panel { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- hover tooltip ---- */
+.tip {
+  position: absolute; z-index: 4; pointer-events: none;
+  background: rgba(11, 14, 19, 0.92); border: 1px solid var(--hair);
+  border-radius: 6px; padding: 7px 10px; max-width: 260px;
+  backdrop-filter: blur(4px);
+}
+.tip-name { font-size: 12.5px; font-weight: 600; margin-bottom: 2px; }
+.tip-row { display: flex; gap: 10px; align-items: baseline; font-size: 11.5px; color: var(--ink-2); }
+.tip-row b { font-family: var(--mono); color: var(--ink); font-weight: 600; }
+
+/* ---- panel ---- */
+.panel {
+  background: var(--panel); border-left: 1px solid var(--hair);
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+}
+.p-head { padding: 16px 18px 13px; border-bottom: 1px solid var(--hair); }
+.eyebrow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.eyebrow span {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--muted);
+}
+.close {
+  width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--hair);
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 15px;
+  line-height: 1; display: grid; place-items: center; padding: 0;
+}
+.close:hover { color: var(--ink); border-color: var(--muted); }
+.close:focus-visible { outline: 2px solid #4fb3cc; outline-offset: 2px; }
+.p-name { font-size: 18px; font-weight: 600; letter-spacing: -.015em; margin: 0 0 3px; text-wrap: balance; }
+.p-addr { color: var(--ink-2); font-size: 12.5px; margin: 0 0 4px; }
+.p-parent { color: var(--muted); font-size: 11.5px; margin: 0 0 9px; font-style: italic; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip {
+  font-size: 11.5px; padding: 3px 8px; border-radius: 4px;
+  background: #1b212b; border: 1px solid var(--hair); color: var(--ink-2);
+}
+.chip.type { color: var(--ink); }
+
+.p-body { overflow-y: auto; flex: 1; min-height: 0; }
+.p-empty { padding: 22px 18px; color: var(--ink-2); font-size: 13px; }
+.p-empty-sub { color: var(--muted); font-size: 12px; margin-top: 5px; }
+.panel section { padding: 15px 18px; border-bottom: 1px solid #1f2530; }
+.panel section:last-child { border-bottom: 0; }
+.s-title {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--muted); margin: 0 0 12px;
+}
+
+
+.metric { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; margin-bottom: 13px; }
+.metric:last-child { margin-bottom: 0; }
+.m-label { font-size: 12.5px; color: var(--ink-2); }
+.m-val {
+  font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--ink);
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.m-unit { font-size: 10px; color: var(--muted); font-weight: 400; margin-left: 3px; }
+.m-bars { grid-column: 1/-1; display: flex; align-items: flex-end; gap: 3px; height: 24px; margin-top: 5px; }
+.m-bars .b { flex: 1; background: #1b212b; border-radius: 2px 2px 0 0; min-height: 2px; transition: height .25s ease; }
+.m-bars .b.on { background: #4fb3cc; }
+.m-yrs { grid-column: 1/-1; display: flex; gap: 3px; font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 3px; }
+.m-yrs span { flex: 1; text-align: center; }
+.m-yrs span.on { color: var(--ink); }
+.delta { font-family: var(--mono); font-size: 10.5px; margin-left: 5px; font-weight: 500; }
+.delta.up { color: #ec8478; }
+.delta.down { color: #5cc98d; }
+.delta.flat { color: var(--muted); }
+
+.rank-line { display: flex; align-items: baseline; gap: 9px; margin-bottom: 9px; }
+.rank-big { font-family: var(--mono); font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rank-cap { font-size: 12px; color: var(--ink-2); line-height: 1.35; }
+.rank-track { height: 6px; border-radius: 3px; background: #1b212b; overflow: hidden; margin-bottom: 5px; }
+.rank-fill { height: 100%; border-radius: 3px; transition: width .25s ease; }
+.rank-mark { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+.cmp { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-top: 1px solid #1f2530; }
+.cmp:first-of-type { border-top: 0; padding-top: 0; }
+.cmp .k { font-size: 12.5px; color: var(--ink-2); }
+.cmp .v { font-family: var(--mono); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp .v small { color: var(--muted); font-weight: 400; font-size: 10.5px; margin-left: 4px; }
+.absent { color: var(--muted); font-family: var(--sans); font-size: 12px; }
+
+.split { display: flex; height: 8px; border-radius: 2px; overflow: hidden; gap: 2px; margin: 2px 0 9px; }
+.split i { display: block; }
+.split-key { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); }
+.split-key b { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+.dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 5px; }
+
+.p-foot { padding: 12px 18px; border-top: 1px solid var(--hair); background: #1b212b; display: flex; flex-direction: column; gap: 8px; }
+.flagchip {
+  display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; color: var(--ink-2);
+  background: rgba(250,178,25,.09); border: 1px solid rgba(250,178,25,.32);
+  border-radius: 5px; padding: 7px 9px; line-height: 1.4;
+}
+.flagchip .ic { color: #fab219; font-weight: 700; font-family: var(--mono); }
+.flagchip b { color: var(--ink); font-weight: 600; }
+.prov { font-family: var(--mono); font-size: 10px; color: var(--muted); line-height: 1.5; }
+.prov b { color: var(--ink-2); font-weight: 500; }
+
+/* ---- draggable panel edge ---- */
+.stage.with-panel { position: relative; }
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;                     /* generous hit target */
+  margin-left: -5px;               /* straddle the border */
+  right: var(--panel-w, 0);
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 5px;
+  width: 1px;
+  background: transparent;
+  transition: background .12s ease;
+}
+.resizer:hover::after,
+.resizer:focus-visible::after,
+body.resizing .resizer::after { background: #4fb3cc; }
+.resizer:focus-visible { outline: none; }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing .map { pointer-events: none; }
+
+/* ---- search ---- */
+.search { position: relative; }
+.search input {
+  width: 230px; padding: 6px 26px 6px 10px;
+  font-family: var(--sans); font-size: 12.5px;
+  color: var(--ink); background: var(--panel);
+  border: 1px solid var(--hair); border-radius: 6px;
+  outline: none;
+}
+.search input::placeholder { color: var(--muted); }
+.search input:focus { border-color: #4fb3cc; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; border: 0; border-radius: 3px;
+  background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 14px; line-height: 1; display: grid; place-items: center; padding: 0;
+}
+.search-clear:hover { color: var(--ink); }
+
+.search-results {
+  position: absolute; top: calc(100% + 6px); right: 0; width: 320px; z-index: 8;
+  background: rgba(11,14,19,.96); border: 1px solid var(--hair);
+  border-radius: 7px; overflow: hidden; backdrop-filter: blur(8px);
+  max-height: 340px; overflow-y: auto;
+}
+.search-row {
+  display: flex; flex-direction: column; gap: 1px; width: 100%;
+  padding: 8px 11px; border: 0; border-bottom: 1px solid #1f2530;
+  background: transparent; text-align: left; cursor: pointer;
+}
+.search-row:last-child { border-bottom: 0; }
+.search-row.on { background: rgba(79,179,204,.14); }
+.sr-main { font-size: 12.5px; color: var(--ink); }
+.sr-sub { font-size: 11px; color: var(--muted); }
+.search-empty { padding: 11px; font-size: 12px; color: var(--muted); }
+
+/* ---- notice for addresses outside the dataset ---- */
+/* Left-aligned rather than centred: the search results drop from the right of
+   the top bar, and a centred notice sat underneath them — the notice appears
+   exactly when a search has just happened, so the two collided every time.
+   The top bar is centred with a fixed content width, so the results' left edge
+   sits at 50vw + 95px (measured at 1100, 1280 and 1440). The max-width keeps
+   this box 16px clear of that on any window. If the bar's contents change
+   width, this number needs remeasuring. */
+.notice {
+  position: absolute; top: 65px; left: 550px;
+  z-index: 5; display: flex; align-items: flex-start; gap: 10px;
+  max-width: min(460px, calc(50vw - 121px)); font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
+  background: rgba(11,14,19,.92); border: 1px solid rgba(250,178,25,.35);
+  border-radius: 7px; padding: 9px 11px; backdrop-filter: blur(6px);
+}
+.notice button {
+  border: 0; background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 15px; line-height: 1; padding: 0; flex: none;
+}
+.notice button:hover { color: var(--ink); }
+
+/* shown when a selected property has no footprint to highlight */
+.no-shape {
+  display: flex; gap: 8px; align-items: flex-start;
+  font-size: 11.5px; line-height: 1.45; color: var(--ink-2);
+  background: rgba(79,179,204,.08); border: 1px solid rgba(79,179,204,.28);
+  border-radius: 5px; padding: 8px 10px; margin: 9px 0 2px;
+}
+.no-shape .ic { color: #4fb3cc; flex: none; }
+.no-shape b { color: var(--ink); font-weight: 600; }
+
+.tip-quiet { color: var(--muted); }
+.tip-context { max-width: 230px; border-color: #2c3138; }
+.tip-context .tip-row { display: block; line-height: 1.4; }
+
+.legend-nodata.second { margin-top: 5px; padding-top: 0; border-top: 0; }
+.legend-nodata i { border: 1px solid rgba(255,255,255,.12); }
+
+.hud-blurb {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin: 3px 0 9px;
+  max-width: 30ch;
+}
+/* stack the controls when the window is too narrow for one row */
+@media (max-width: 1180px) {
+  .controls { flex-wrap: wrap; max-width: 72vw; justify-content: center; }
+}
+
+/* the metric row must never wrap — it reads as broken when it does */
+.seg button { white-space: nowrap; }
+.controls { flex-wrap: nowrap; }
+@media (max-width: 1180px) {
+  .controls { max-width: calc(100vw - 28px); overflow-x: auto; }
+}
+
+
+
+/* unit doubles as the affordance for its own explanation */
+.legend-unit { position: relative; }
+.gloss-trigger {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: help;
+  border-bottom: 1px dotted var(--muted);
+}
+.gloss-trigger:hover, .gloss-trigger:focus-visible { color: var(--ink); border-bottom-color: var(--ink); }
+.gloss-trigger:focus-visible { outline: none; }
+
+.legend-gloss {
+  /* Beside the legend, not above it: popping over the colour scale hides the
+     one thing the box exists to explain. */
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: -6px;
+  width: 250px;
+  padding: 9px 11px;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--ink-2);
+  background: rgba(11, 14, 19, 0.97);
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .12s ease;
+  z-index: 9;
+}
+.legend-unit:hover .legend-gloss,
+.gloss-trigger:focus-visible + .legend-gloss { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .legend-gloss { transition: none; } }
+
+/* opts back in through the legend's pointer-events: none */
+.legend-unit, .gloss-trigger, .legend-gloss { pointer-events: auto; }
+
+.recentre {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--ink);
+  background: rgba(11, 14, 19, 0.92);
+  border: 1px solid #4fb3cc;
+  border-radius: 6px;
+  padding: 7px 13px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.recentre:hover { background: rgba(79, 179, 204, 0.16); }
+.recentre:focus-visible { outline: 2px solid #4fb3cc; outline-offset: 2px; }
+
+/* keep MapLibre's own controls clear of the viewport edges */
+.maplibregl-ctrl-top-left { top: 12px; left: 12px; }
+.maplibregl-ctrl-bottom-right { bottom: 6px; right: 6px; }
+
+/* the legend must never run off the bottom, however tall it gets */
+/* No overflow here: it would create a clipping context and cut off the unit
+   tooltip, which is positioned outside this box. The legend no longer needs
+   scrolling anyway now the grid row is an explicit 100dvh. */
+.hud { max-height: calc(100dvh - 120px); }
+
+.s-title { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.s-note {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+/* ---- the metric currently colouring the map ----
+   Same cyan as the toolbar's active button on purpose: that is the visual
+   link between "Total is selected up there" and "this row is what you are
+   looking at". The earlier version used the same hue but so faintly that it
+   read as a rendering artefact rather than a statement. */
+.metric-row { position: relative; }
+.metric-row.sel {
+  /* bleed to the section's edges, so it reads as a band not a box */
+  margin: 0 -18px 13px;
+  padding: 9px 18px 10px 15px;
+  border-left: 3px solid #4fb3cc;
+  background: rgba(79, 179, 204, 0.13);
+}
+.metric-row.sel .metric { margin-bottom: 0; }
+.metric-row.sel .m-label { color: var(--ink); font-weight: 600; }
+.metric-row.sel .m-val { color: #bfeaf5; }
+
+.on-map {
+  display: block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #4fb3cc;
+  margin-bottom: 5px;
+}
+
+/* ---- a term that defines itself on hover ---- */
+.term { position: relative; border-bottom: 1px dotted var(--muted); cursor: help; }
+.term:hover, .term:focus-visible { color: var(--ink); border-bottom-color: var(--ink); }
+.term:focus-visible { outline: none; }
+
+.term-def {
+  position: fixed;          /* escapes the panel's scroll clipping */
+  padding: 9px 11px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--ink-2);
+  background: rgba(11, 14, 19, 0.97);
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  z-index: 40;
+  white-space: normal;
+  pointer-events: none;
+}
+
+/* Where a search landed when the address turns out not to file. Amber, to
+   match the notice that explains it — never the cyan used for selection,
+   which would imply there is a record to open. */
+.miss-pin {
+  width: 14px; height: 14px; border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: rgba(250,178,25,.9);
+  border: 1.5px solid rgba(11,14,19,.85);
+  box-shadow: 0 0 0 3px rgba(250,178,25,.22), 0 2px 6px rgba(0,0,0,.5);
+  margin-bottom: 6px;
+  cursor: default;
+}

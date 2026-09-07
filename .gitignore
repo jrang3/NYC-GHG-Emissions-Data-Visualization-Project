@@ -1,0 +1,28 @@
+# Dependencies and build output
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Source data: the LL84 disclosure CSV is 353 MB, well past GitHub's 100 MB
+# per-file limit. Download it from NYC Open Data and drop it in this folder —
+# the README has the link. ll84_key_columns.csv is a hand-made extract of it,
+# used for ad-hoc analysis; no pipeline stage reads it.
+NYC_Building_Energy_and_Water_Data_Disclosure*.csv
+ll84_key_columns.csv
+
+# Regenerable by the pipeline. The cache is raw API responses (68 MB) kept so
+# a re-run does not hammer NYC Open Data and Overpass; the database is an
+# intermediate between the CSV and buildings.json.
+pipeline/cache/
+pipeline/*.db
+
+# web/public/*.json IS committed, deliberately — it is the whole app, and
+# without it a fresh clone shows an empty map until six pipeline stages run.
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# macOS and Office leftovers
+.DS_Store
+~$*
