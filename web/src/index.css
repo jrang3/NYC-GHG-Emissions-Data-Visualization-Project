@@ -344,17 +344,19 @@ body.resizing .map { pointer-events: none; }
 .search-empty { padding: 11px; font-size: 12px; color: var(--muted); }
 
 /* ---- notice for addresses outside the dataset ---- */
-/* Left-aligned rather than centred: the search results drop from the right of
-   the top bar, and a centred notice sat underneath them — the notice appears
-   exactly when a search has just happened, so the two collided every time.
-   The top bar is centred with a fixed content width, so the results' left edge
-   sits at 50vw + 95px (measured at 1100, 1280 and 1440). The max-width keeps
-   this box 16px clear of that on any window. If the bar's contents change
-   width, this number needs remeasuring. */
+/* Aligned to the top bar's left edge, not centred and not at a fixed offset.
+   Centred put it under the search results, which drop from the bar's right —
+   and the notice appears exactly when a search has just happened, so the two
+   collided every time. A fixed `left` was worse in a subtler way: the bar is
+   centred and 856px wide, so its edge moves with the window while a fixed
+   offset does not. The same value looked aligned at 1920 and badly indented at
+   1440, which is the difference between two browser zoom levels on one screen.
+   50vw - 428px is the bar's own left edge at any width. The max() stops it
+   going negative below ~856px, where the bar itself no longer fits. */
 .notice {
-  position: absolute; top: 65px; left: 550px;
+  position: absolute; top: 65px; left: max(16px, calc(50vw - 428px));
   z-index: 5; display: flex; align-items: flex-start; gap: 10px;
-  max-width: min(460px, calc(50vw - 121px)); font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
+  max-width: 460px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
   background: rgba(11,14,19,.92); border: 1px solid rgba(250,178,25,.35);
   border-radius: 7px; padding: 9px 11px; backdrop-filter: blur(6px);
 }
