@@ -71,11 +71,11 @@ python.org builds on macOS ship without a usable CA bundle.
 ## Where the data comes from
 
 **1. Emissions — NYC Local Law 84 disclosure**
-<https://data.cityofnewyork.us/Environment/NYC-Building-Energy-and-Water-Data-Disclosure-for-L/usc3-8zwd>
+<https://data.cityofnewyork.us/d/5zyy-y8am>
 
 Owners of buildings over 25,000 ft² report their energy and water use each year
 through ENERGY STAR Portfolio Manager, and the city publishes it. 265 columns,
-103,259 rows covering CY2022-2024.
+103,259 rows covering CY2022-2024, last updated 25 November 2025.
 
 The CSV is 353 MB, past GitHub's 100 MB file limit, so it is **not in this
 repository**. Download it from the link above with Export -> CSV and drop it in
