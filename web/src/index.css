@@ -348,13 +348,13 @@ body.resizing .map { pointer-events: none; }
    Centred put it under the search results, which drop from the bar's right —
    and the notice appears exactly when a search has just happened, so the two
    collided every time. A fixed `left` was worse in a subtler way: the bar is
-   centred and 856px wide, so its edge moves with the window while a fixed
+   centred and 842px wide, so its edge moves with the window while a fixed
    offset does not. The same value looked aligned at 1920 and badly indented at
    1440, which is the difference between two browser zoom levels on one screen.
-   50vw - 428px is the bar's own left edge at any width. The max() stops it
-   going negative below ~856px, where the bar itself no longer fits. */
+   50vw - 421px is the bar's own left edge at any width. The max() stops it
+   going negative below ~842px, where the bar itself no longer fits. */
 .notice {
-  position: absolute; top: 65px; left: max(16px, calc(50vw - 428px));
+  position: absolute; top: 65px; left: max(16px, calc(50vw - 421px));
   z-index: 5; display: flex; align-items: flex-start; gap: 10px;
   max-width: 460px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
   background: rgba(11,14,19,.92); border: 1px solid rgba(250,178,25,.35);

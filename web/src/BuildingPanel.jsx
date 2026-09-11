@@ -60,6 +60,25 @@ function Trend({ building, index, year, years }) {
  *  child positions outside it. A purely-CSS tooltip anchored to the term was
  *  rendering correctly and being cut away invisibly.
  */
+/**
+ * "99.7" -> "99.7th", "21" -> "21st", "100" -> "100th".
+ *
+ * A tenth of the percentiles land on whole numbers — 32,029 across the three
+ * years — so "th" everywhere would read wrong on 1, 2, 3, 21, 22 and so on.
+ * Anything with a decimal always takes "th".
+ */
+function ordinal(n) {
+  if (n === null || n === undefined) return "—";
+  if (!Number.isInteger(n)) return `${n}th`;
+  const last = n % 10;
+  const teen = n % 100;
+  if (teen >= 11 && teen <= 13) return `${n}th`;
+  if (last === 1) return `${n}st`;
+  if (last === 2) return `${n}nd`;
+  if (last === 3) return `${n}rd`;
+  return `${n}th`;
+}
+
 function Term({ children, define }) {
   const ref = useRef(null);
   const [box, setBox] = useState(null);
@@ -131,7 +150,7 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
         <div className="chips">
           <span className="chip type">
             {(building.type ?? "").toLowerCase().startsWith("other") ? (
-              <Term define="The owner's own choice from the property types offered by ENERGY STAR — the US Environmental Protection Agency program every building here files through — used when a building doesn't fit any defined category. Around 700–800 buildings are filed this way each year.">
+              <Term define="“Other” is the property type reported by the owner in ENERGY STAR Portfolio Manager, the U.S. Environmental Protection Agency tool every building here files through. It is generally used when none of the more specific categories fits. Around 700–800 NYC records use this label each year.">
                 {building.type}
               </Term>
             ) : (
@@ -181,12 +200,29 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                 className="rank-big"
                 style={{ color: `rgb(${colorFor(rec.pct[metric]).slice(0, 3).join(",")})` }}
               >
-                {rec.pct[metric] ?? "—"}
+                {ordinal(rec.pct[metric])}
               </div>
               <div className="rank-cap">
-                percentile citywide for {METRICS[metric].label.toLowerCase()} —<br />
-                lower than <b>{(100 - (rec.pct[metric] ?? 0)).toFixed(1)}%</b> of reporting
-                buildings
+                {/* Stated as "higher than X%" rather than "lower than (100-X)%". Both are
+                    true, but the second makes the reader invert the comparison in their
+                    head before it means anything.
+                
+                    The two ends need their own wording. A percentile rounds to one decimal,
+                    so the top 13 buildings all display 100.0 — "higher than 100%" is
+                    impossible, and "the highest" would be false for twelve of them: the
+                    leader emits 1,925,440 t and the thirteenth 55,574 t. "Among the
+                    highest" is true for all of them. Same at the bottom, where 15 buildings
+                    display 0.0. */}
+                percentile citywide for {METRICS[metric].rank} —<br />
+                {rec.pct[metric] >= 100 ? (
+                  <>higher than nearly all reporting buildings</>
+                ) : rec.pct[metric] <= 0 ? (
+                  <>lower than nearly all reporting buildings</>
+                ) : (
+                  <>
+                    higher than <b>{rec.pct[metric]}%</b> of reporting buildings
+                  </>
+                )}
               </div>
             </div>
             <div className="rank-track">
@@ -203,8 +239,8 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
               />
             </div>
             <div className="rank-mark">
-              <span>cleanest</span>
-              <span>highest</span>
+              <span>lowest emissions</span>
+              <span>highest emissions</span>
             </div>
           </section>
 
@@ -218,15 +254,15 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                     normalised for its weather, business activity and fuel mix —
                     which is what makes it building-specific rather than one number
                     per property type. */}
-                <Term define="What a building like this one would typically emit. It is the figure that would give this property an average score for its type, adjusted for its size, local weather, how the building is used, and the mix of fuels it runs on. Compare it with the Total above to see whether this building beats its peers.">
-                  Typical for a building like this
+                <Term define="ENERGY STAR’s estimate of the total emissions from a typical U.S. building with similar characteristics. It accounts for the building’s size, local weather, use, and mix of energy sources. Compare it with Total above to see whether this building emits more or less than its peers.">
+                  National median for a similar building
                 </Term>
               </span>
               <span className="v">{fmt(rec.nat_med, 0)} t</span>
             </div>
             <div className="cmp">
               <span className="k">
-                <Term define="A 1–100 rating of energy use against comparable buildings nationwide, run by the US Environmental Protection Agency. Higher is better: a score of 50 sits exactly in the middle, with half of comparable buildings using more energy and half using less. 75 or above counts as a top performer and may qualify for ENERGY STAR certification.">
+                <Term define="A 1–100 rating from the U.S. Environmental Protection Agency that compares a building’s energy performance with similar buildings nationwide. Higher is better: 50 represents median performance, while 75 or higher indicates a top performer that may be eligible for ENERGY STAR certification.">
                   ENERGY STAR score
                 </Term>
               </span>
@@ -242,7 +278,7 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
             </div>
             <div className="cmp">
               <span className="k">
-                <Term define="Energy Use Intensity — all the energy the building used in a year divided by its floor area, in thousands of British Thermal Units (BTUs) per square foot — a common energy unit, so gas and electricity can be added together. Lower is better. It measures energy, not carbon, so a building can score well here and still emit heavily if it burns gas.">
+                <Term define="Site Energy Use Intensity (EUI) is all the energy a building uses in a year divided by its floor area, measured in thousands of BTUs per square foot. It combines electricity and fuels into one common unit. Lower generally means less energy used per square foot, but buildings should be compared with similar property types. It measures energy use, not greenhouse gas emissions.">
                   Site EUI
                 </Term>
               </span>
@@ -251,10 +287,10 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                   <span className="absent">not reported</span>
                 ) : (
                   <>
-                    {fmt(rec.eui, 1)}{" "}
+                    {fmt(rec.eui, 1)} <small>kBtu/ft²</small>{" "}
                     <small>
                       vs {fmt(rec.eui_med, 1)}{" "}
-                      <Term define="The middle for buildings of this type nationally: half use more energy per square foot, half use less. Published by ENERGY STAR, which lists a figure for each property type.">
+                      <Term define="ENERGY STAR’s estimate of the Site EUI for a typical U.S. building with similar characteristics. A value below this median means the building uses less energy per square foot; a value above it means the building uses more.">
                         median
                       </Term>
                     </small>
@@ -307,10 +343,10 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                         the two look 5.6x apart when in energy terms they are 19x.
                         The kWh equivalent here puts them on one scale on demand. */}
                     <Term
-                      define={`Thousands of British Thermal Units — a standard energy unit. That is about ${fmt(
+                      define={`kBtu means one thousand British thermal units, a standard unit of energy. This building’s reported gas use is equivalent to about ${fmt(
                         (rec.gas ?? 0) / 3.412,
                         0
-                      )} kWh, the same unit as the electricity above, so the two can be compared directly. On a gas bill it would read about ${fmt(
+                      )} kWh, allowing it to be compared with the electricity shown above. On a gas bill, that would equal approximately ${fmt(
                         (rec.gas ?? 0) / 100,
                         0
                       )} therms.`}
@@ -331,8 +367,8 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
             <div className="flagchip">
               <span className="ic">!</span>
               <span>
-                <b>Estimated energy data.</b> Some meter readings were filled in rather than
-                measured.
+                <b>Estimated energy data.</b> Some of this building’s energy use was
+                estimated rather than metered.
               </span>
             </div>
           )}

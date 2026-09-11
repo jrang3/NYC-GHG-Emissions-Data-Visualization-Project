@@ -4,6 +4,11 @@
 // from exactly the same ramp the buildings use.
 
 // Index matches the `m` / `band` / `pct` arrays in buildings.json.
+//
+// `rank` is the phrase for "percentile citywide for ___". It is a separate
+// field rather than the label plus "emissions", because two of the four read
+// wrong that way: "per ft² emissions" is awkward, and "purchased emissions"
+// is simply untrue — what is purchased is the energy, not the emissions.
 // Buttons say what the number means, not what the dataset calls it. "Direct"
 // and "Indirect" are the official terms and appear in the title underneath;
 // on their own they tell a first-time viewer nothing.
@@ -11,30 +16,38 @@ export const METRICS = [
   {
     key: "total",
     label: "Total",
+    rank: "total emissions",
     unit: "t CO₂e",
     title: "Total emissions",
-    blurb: "Everything the building put into the air this year",
+    blurb:
+      "Total greenhouse gas emissions associated with the building’s energy use this year",
   },
   {
     key: "intensity",
     label: "Per ft²",
+    rank: "emissions per square foot",
     unit: "kgCO₂e/ft²",
     title: "Emissions per square foot",
-    blurb: "Adjusted for building size, so a tower and a shop compare fairly",
+    blurb:
+      "Emissions per square foot, making buildings of different sizes easier to compare",
   },
   {
     key: "direct",
     label: "On site",
+    rank: "on-site emissions",
     unit: "t CO₂e",
     title: "From fuel burned on site",
-    blurb: "Gas and oil burned in the building itself",
+    blurb:
+      "Emissions from fuel burned at the building, such as natural gas or oil",
   },
   {
     key: "indirect",
-    label: "Electricity",
+    label: "Purchased",
+    rank: "emissions from purchased energy",
     unit: "t CO₂e",
     title: "From purchased energy",
-    blurb: "Electricity and steam bought in, burned at the power plant",
+    blurb:
+      "Emissions from purchased electricity, steam, and other energy generated off-site",
   },
 ];
 
