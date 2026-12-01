@@ -258,7 +258,6 @@ body {
 .lead-row .m-val { font-size: 17px; }
 /* the breakdown section names whichever metric is on the map */
 .split-key .lit { color: var(--ink); font-weight: 600; }
-.s-title .on-map { position: static; color: #4fb3cc; }
 .m-yrs { display: flex; justify-content: space-between; padding: 0 6px; font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 1px; }
 .m-yrs span { flex: none; }
 .m-yrs span.on { color: var(--ink); }

@@ -196,36 +196,45 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
               })()}
             </h3>
             {(() => {
-              // Only two of the four metrics are independent: total is on-site
-              // plus purchased (it holds for 78,332 of 78,369 building-years),
-              // and per ft² is total over floor area. Showing all four as equal
-              // rows spent twelve marks on two numbers' worth of information.
+              // The lead follows the metric the map is coloured by, so the
+              // chart answers the question the toolbar just asked. It used to
+              // always plot total, which made every metric look identical —
+              // and they are not: per ft² departs from total's shape in 58.6%
+              // of year-pairs, because reported floor area moves between
+              // filings.
               const at = (i) => years.map((y) => building.years[y]?.m[i] ?? null);
               const here = years.indexOf(year);
-              const series = [0, 1, 2, 3].map(at);
-              const cur = series.map((s) => s[here]);
-              const prev = here > 0 ? series.map((s) => s[here - 1]) : [null, null, null, null];
-              const dTotal = pct(cur[0], prev[0]);
-              const dInt = pct(cur[1], prev[1]);
+              const lead = METRICS[metric];
+              const series = at(metric);
+              const cur = series[here];
+              const prev = here > 0 ? series[here - 1] : null;
+              const d = pct(cur, prev);
+
+              // Whichever headline the lead is not already showing. Total is
+              // the figure people quote; when total IS the lead, per ft² is
+              // the one that makes it comparable to another building.
+              const otherIdx = metric === 0 ? 1 : 0;
+              const otherSeries = at(otherIdx);
+              const dOther = pct(otherSeries[here], here > 0 ? otherSeries[here - 1] : null);
 
               return (
                 <>
-                  <div className={metric === 0 ? "lead sel" : "lead"}>
-                    {metric === 0 && <span className="on-map">on the map</span>}
+                  <div className="lead sel">
+                    <span className="on-map">on the map</span>
                     <div className="lead-row">
-                      <span className="m-label">Total</span>
+                      <span className="m-label">{lead.label}</span>
                       <span className="m-val">
-                        {fmt(cur[0])}
-                        <span className="m-unit">{METRICS[0].unit}</span>
-                        {dTotal && <span className={`delta ${dTotal.kind}`}>{dTotal.text}</span>}
+                        {fmt(cur)}
+                        <span className="m-unit">{lead.unit}</span>
+                        {d && <span className={`delta ${d.kind}`}>{d.text}</span>}
                       </span>
                     </div>
-                    {/* 9,097 properties (26%) report a single year, and a
-                        lone point is not a trend. Axis labels under an empty
-                        box would read as a chart that failed to draw. */}
-                    {series[0].filter((v) => v !== null).length >= 2 && (
+                    {/* 9,097 properties (26%) report a single year, and a lone
+                        point is not a trend. Axis labels under an empty box
+                        would read as a chart that failed to draw. */}
+                    {series.filter((v) => v !== null).length >= 2 && (
                       <>
-                        <Line values={series[0]} years={years} here={here} color="#4fb3cc" />
+                        <Line values={series} years={years} here={here} color="#4fb3cc" />
                         <div className="m-yrs">
                           {years.map((y, i) => (
                             <span key={y} className={i === here ? "on" : ""}>{y.slice(2)}</span>
@@ -235,14 +244,13 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                     )}
                   </div>
 
-                  <div className={metric === 1 ? "stat sel" : "stat"}>
-                    <span className="m-label">{METRICS[1].label}</span>
+                  <div className="stat">
+                    <span className="m-label">{METRICS[otherIdx].label}</span>
                     <span className="m-val">
-                      {fmt(cur[1])}
-                      <span className="m-unit">{METRICS[1].unit}</span>
-                      {dInt && <span className={`delta ${dInt.kind}`}>{dInt.text}</span>}
+                      {fmt(otherSeries[here])}
+                      <span className="m-unit">{METRICS[otherIdx].unit}</span>
+                      {dOther && <span className={`delta ${dOther.kind}`}>{dOther.text}</span>}
                     </span>
-                    {metric === 1 && <span className="on-map inline">on the map</span>}
                   </div>
                 </>
               );
@@ -357,12 +365,11 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
           </section>
 
           <section>
-            <h3 className="s-title">
-              <span>Where the GHG emissions come from</span>
-              {(metric === 2 || metric === 3) && (
-                <span className="s-note on-map">on the map</span>
-              )}
-            </h3>
+            {/* No "on the map" marker here: the lead above now shows
+                whichever metric the map uses, so a second one would be a
+                duplicate. The matching row is still emphasised below, which
+                is what ties the two sections together. */}
+            <h3 className="s-title">Where the GHG emissions come from</h3>
             {(() => {
               const direct = rec.m[2] ?? 0;
               const indirect = rec.m[3] ?? 0;
