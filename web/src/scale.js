@@ -51,17 +51,36 @@ export const METRICS = [
   },
 ];
 
-// Validated single-hue ramp, ordered LOW -> HIGH emissions. Pale to deep red:
-// rank spreads evenly across buildings but not across pixels, and running it
-// the other way bleached the view out, since the biggest emitters are also the
-// tall towers that fill the frame.
+// Ramp ordered LOW -> HIGH emissions: light blue, through purple, to deep red.
+//
+// It replaced a single-hue pale-pink-to-red ramp that viewers reported as
+// blending together, which measurement bore out — adjacent steps were ΔE 9.4
+// apart in OKLab, under the 15 at which a full-colour viewer separates two
+// patches. Sweeping hue as well as lightness takes the ramp's total
+// perceptual length from 49 to 63.
+//
+// The top end is deliberately the darkest point. A first pass peaked chroma
+// mid-ramp, which made the median building louder than the worst emitter —
+// backwards for this map. Darkening the top widens middle-to-top from ΔE 31.9
+// to 36.0. It cannot go further: the basemap is dark, so a darker top also
+// approaches the grey context buildings, and one stop deeper put them at
+// 1.06:1 against that grey — the highest emitter rendering as bright as a
+// building we know nothing about.
+//
+// Lightness still falls monotonically, so the ordering survives greyscale and
+// the low end stays bright enough not to sink into the basemap. Rank spreads
+// evenly across buildings but not across pixels, so running it the other way
+// bleaches the view: the biggest emitters are also the towers filling the
+// frame. Hue avoids the green/amber arc — amber is the search-miss colour and
+// green the selection. Blue-to-red is also the safest axis for red-green
+// colour blindness, which the common forms leave intact.
 export const RAMP = [
-  [250, 216, 211],
-  [244, 174, 166],
-  [236, 132, 120],
-  [223, 90, 78],
-  [191, 58, 48],
-  [150, 42, 36],
+  [127, 206, 255],
+  [165, 153, 255],
+  [185, 103, 235],
+  [184, 60, 159],
+  [163, 27, 81],
+  [126, 14, 6],
 ];
 
 // A building we hold data for, that just didn't file this year. Deliberately

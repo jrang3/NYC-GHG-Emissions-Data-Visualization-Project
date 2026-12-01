@@ -532,7 +532,7 @@ body.resizing .map { pointer-events: none; }
 }
 
 /* Where a search landed when the address turns out not to file. Amber, to
-   match the notice that explains it — never the cyan used for selection,
+   match the notice that explains it — never the green used for selection,
    which would imply there is a record to open. */
 .miss-pin {
   width: 14px; height: 14px; border-radius: 50% 50% 50% 0;

@@ -32,7 +32,11 @@ const YEARS = ["2022", "2023", "2024"];
 // fetched ourselves. context.json fills the gap the cap leaves.
 const CONTEXT_MAX_HEIGHT = 30;
 
-const SELECTED = [120, 226, 255];
+// Green-cyan rather than the cyan it was. The ramp now starts at light blue,
+// and cyan measured ΔE 6.2 from its low end, so a bottom-percentile building
+// and the one you had clicked rendered almost identically. Green is the one
+// arc the ramp never enters.
+const SELECTED = [75, 255, 176];
 // A building a search found that files nothing. Amber rather than the
 // selection cyan: it is an answer to "where did I land", not a record.
 const MISS = [250, 178, 25];
