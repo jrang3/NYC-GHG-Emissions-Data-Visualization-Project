@@ -7,50 +7,60 @@ const fmt = (v, dp = 2) =>
     ? "—"
     : v.toLocaleString("en-US", { maximumFractionDigits: dp });
 
-/** Three-year sparkbars for one metric. The map only ever shows a single
- *  year, so this is the only place the trend is visible. */
-function Trend({ building, index, year, years }) {
-  const values = years.map((y) => building.years[y]?.m[index] ?? null);
-  const max = Math.max(...values.filter((v) => v !== null), 0) || 1;
-  const here = years.indexOf(year);
-  const cur = values[here];
-  const prev = here > 0 ? values[here - 1] : null;
+/** A three-year line for one metric.
+ *
+ *  Replaces a set of sparkbars whose two past-year bars were #1b212b on a
+ *  #151a22 panel — 1.08:1, against the 3:1 floor at which a graphic is
+ *  perceivable at all. The trend was being drawn and could not be seen, so
+ *  the row read as an empty box and cost twelve marks to say four things.
+ *
+ *  The dots are HTML rather than SVG circles: the path stretches to the
+ *  panel's width with preserveAspectRatio="none", which would squash a
+ *  circle into an ellipse.
+ */
+function Line({ values, years, here, color }) {
+  const present = values.map((v, i) => [i, v]).filter(([, v]) => v !== null);
+  if (present.length < 2) return null;
 
-  let delta = null;
-  if (cur !== null && prev !== null && prev !== 0) {
-    const pc = ((cur - prev) / prev) * 100;
-    delta = {
-      text: `${pc > 0 ? "+" : ""}${pc.toFixed(1)}%`,
-      kind: Math.abs(pc) < 1 ? "flat" : pc > 0 ? "up" : "down",
-    };
-  }
+  const vs = present.map(([, v]) => v);
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  // A zero baseline would flatten three points that differ by a few per cent
+  // into a straight line. The figures and the change are both printed beside
+  // it, so the line carries shape only, and the padding keeps a flat series
+  // off the floor of the box.
+  const pad = (hi - lo) * 0.3 || Math.abs(hi) * 0.1 || 1;
+  const x = (i) => (i / (years.length - 1)) * 100;
+  const y = (v) => 100 - ((v - (lo - pad)) / (hi + pad - (lo - pad))) * 100;
+  const d = present
+    .map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`)
+    .join(" ");
 
   return (
-    <div className="metric">
-      <span className="m-label">{METRICS[index].label}</span>
-      <span className="m-val">
-        {fmt(cur)}
-        <span className="m-unit">{METRICS[index].unit}</span>
-        {delta && <span className={`delta ${delta.kind}`}>{delta.text}</span>}
-      </span>
-      <div className="m-bars">
-        {values.map((v, i) => (
-          <span
-            key={years[i]}
-            className={`b ${i === here ? "on" : ""}`}
-            style={{ height: v === null ? "3%" : `${Math.max(6, (v / max) * 100)}%` }}
-          />
-        ))}
-      </div>
-      <div className="m-yrs">
-        {years.map((y, i) => (
-          <span key={y} className={i === here ? "on" : ""}>
-            {y.slice(2)}
-          </span>
-        ))}
-      </div>
+    <div className="m-line">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d={d} fill="none" stroke={color} strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+              strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {present.map(([i, v]) => (
+        <span
+          key={years[i]}
+          className={`m-dot ${i === here ? "on" : ""}`}
+          style={{ left: `${x(i)}%`, top: `${y(v)}%`, "--c": color }}
+        />
+      ))}
     </div>
   );
+}
+
+function pct(v, prev) {
+  if (v === null || prev === null || prev === 0) return null;
+  const d = ((v - prev) / prev) * 100;
+  return {
+    text: `${d > 0 ? "+" : ""}${d.toFixed(1)}%`,
+    kind: Math.abs(d) < 1 ? "flat" : d > 0 ? "up" : "down",
+  };
 }
 
 /** A label that explains itself on hover.
@@ -185,12 +195,58 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                 ) : null;
               })()}
             </h3>
-            {METRICS.map((m, i) => (
-              <div key={m.key} className={i === metric ? "metric-row sel" : "metric-row"}>
-                {i === metric && <span className="on-map">on the map</span>}
-                <Trend building={building} index={i} year={year} years={years} />
-              </div>
-            ))}
+            {(() => {
+              // Only two of the four metrics are independent: total is on-site
+              // plus purchased (it holds for 78,332 of 78,369 building-years),
+              // and per ft² is total over floor area. Showing all four as equal
+              // rows spent twelve marks on two numbers' worth of information.
+              const at = (i) => years.map((y) => building.years[y]?.m[i] ?? null);
+              const here = years.indexOf(year);
+              const series = [0, 1, 2, 3].map(at);
+              const cur = series.map((s) => s[here]);
+              const prev = here > 0 ? series.map((s) => s[here - 1]) : [null, null, null, null];
+              const dTotal = pct(cur[0], prev[0]);
+              const dInt = pct(cur[1], prev[1]);
+
+              return (
+                <>
+                  <div className={metric === 0 ? "lead sel" : "lead"}>
+                    {metric === 0 && <span className="on-map">on the map</span>}
+                    <div className="lead-row">
+                      <span className="m-label">Total</span>
+                      <span className="m-val">
+                        {fmt(cur[0])}
+                        <span className="m-unit">{METRICS[0].unit}</span>
+                        {dTotal && <span className={`delta ${dTotal.kind}`}>{dTotal.text}</span>}
+                      </span>
+                    </div>
+                    {/* 9,097 properties (26%) report a single year, and a
+                        lone point is not a trend. Axis labels under an empty
+                        box would read as a chart that failed to draw. */}
+                    {series[0].filter((v) => v !== null).length >= 2 && (
+                      <>
+                        <Line values={series[0]} years={years} here={here} color="#4fb3cc" />
+                        <div className="m-yrs">
+                          {years.map((y, i) => (
+                            <span key={y} className={i === here ? "on" : ""}>{y.slice(2)}</span>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className={metric === 1 ? "stat sel" : "stat"}>
+                    <span className="m-label">{METRICS[1].label}</span>
+                    <span className="m-val">
+                      {fmt(cur[1])}
+                      <span className="m-unit">{METRICS[1].unit}</span>
+                      {dInt && <span className={`delta ${dInt.kind}`}>{dInt.text}</span>}
+                    </span>
+                    {metric === 1 && <span className="on-map inline">on the map</span>}
+                  </div>
+                </>
+              );
+            })()}
           </section>
 
           <section>
@@ -301,7 +357,12 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
           </section>
 
           <section>
-            <h3 className="s-title">Where the GHG emissions come from</h3>
+            <h3 className="s-title">
+              <span>Where the GHG emissions come from</span>
+              {(metric === 2 || metric === 3) && (
+                <span className="s-note on-map">on the map</span>
+              )}
+            </h3>
             {(() => {
               const direct = rec.m[2] ?? 0;
               const indirect = rec.m[3] ?? 0;
@@ -315,11 +376,15 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                   <div className="split-key">
                     <span>
                       <i className="dot" style={{ background: "#bf3a30" }} />
-                      Direct <b>{fmt(direct)} t</b>
+                      <span className={metric === 2 ? "lit" : undefined}>
+                        Direct <b>{fmt(direct)} t</b>
+                      </span>
                     </span>
                     <span>
                       <i className="dot" style={{ background: "#4fb3cc" }} />
-                      Indirect <b>{fmt(indirect)} t</b>
+                      <span className={metric === 3 ? "lit" : undefined}>
+                        Indirect <b>{fmt(indirect)} t</b>
+                      </span>
                     </span>
                   </div>
                 </>

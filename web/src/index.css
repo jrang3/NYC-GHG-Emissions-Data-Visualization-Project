@@ -235,11 +235,32 @@ body {
   text-align: right; font-variant-numeric: tabular-nums;
 }
 .m-unit { font-size: 10px; color: var(--muted); font-weight: 400; margin-left: 3px; }
-.m-bars { grid-column: 1/-1; display: flex; align-items: flex-end; gap: 3px; height: 24px; margin-top: 5px; }
-.m-bars .b { flex: 1; background: #1b212b; border-radius: 2px 2px 0 0; min-height: 2px; transition: height .25s ease; }
-.m-bars .b.on { background: #4fb3cc; }
-.m-yrs { grid-column: 1/-1; display: flex; gap: 3px; font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 3px; }
-.m-yrs span { flex: 1; text-align: center; }
+/* Three-year line. The box is padded so a dot sitting at the top or bottom
+   of the series is not clipped by the container's edge. */
+/* 6px of side padding so the first and last dots are not half-clipped by the
+   band's edge, and the year labels below use the same inset so each sits
+   under its own dot rather than in the middle of a third. */
+.m-line { position: relative; height: 34px; margin: 7px 0 4px; padding: 0 6px; }
+.m-line svg { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); overflow: visible; }
+.m-dot {
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  margin: 6px; transform: translate(-50%, -50%);
+  background: var(--panel); border: 2px solid var(--c);
+}
+.m-dot.on { width: 9px; height: 9px; background: var(--c); }
+
+.stat { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding-top: 2px; }
+
+/* the band supplies this when Total is the selected metric; it still
+   needs clearance from the next row when it is not */
+.lead { margin-bottom: 13px; }
+.lead-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; }
+.lead-row .m-val { font-size: 17px; }
+/* the breakdown section names whichever metric is on the map */
+.split-key .lit { color: var(--ink); font-weight: 600; }
+.s-title .on-map { position: static; color: #4fb3cc; }
+.m-yrs { display: flex; justify-content: space-between; padding: 0 6px; font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 1px; }
+.m-yrs span { flex: none; }
 .m-yrs span.on { color: var(--ink); }
 .delta { font-family: var(--mono); font-size: 10.5px; margin-left: 5px; font-weight: 500; }
 .delta.up { color: #ec8478; }
@@ -488,8 +509,8 @@ body.resizing .map { pointer-events: none; }
    link between "Total is selected up there" and "this row is what you are
    looking at". The earlier version used the same hue but so faintly that it
    read as a rendering artefact rather than a statement. */
-.metric-row { position: relative; }
-.metric-row.sel {
+.metric-row, .lead, .stat { position: relative; }
+.lead.sel, .stat.sel, .metric-row.sel {
   /* bleed to the section's edges, so it reads as a band not a box */
   margin: 0 -18px 13px;
   padding: 9px 18px 10px 15px;
@@ -497,8 +518,16 @@ body.resizing .map { pointer-events: none; }
   background: rgba(79, 179, 204, 0.13);
 }
 .metric-row.sel .metric { margin-bottom: 0; }
-.metric-row.sel .m-label { color: var(--ink); font-weight: 600; }
-.metric-row.sel .m-val { color: #bfeaf5; }
+.lead.sel { padding-bottom: 4px; }
+/* inline marker for a row too short to carry the stacked eyebrow */
+.on-map.inline {
+  position: absolute; right: 0; top: -11px;
+  font-size: 8.5px; letter-spacing: .09em;
+}
+.metric-row.sel .m-label, .lead.sel .m-label,
+.stat.sel .m-label { color: var(--ink); font-weight: 600; }
+.metric-row.sel .m-val, .lead.sel .m-val,
+.stat.sel .m-val { color: #bfeaf5; }
 
 .on-map {
   display: block;
