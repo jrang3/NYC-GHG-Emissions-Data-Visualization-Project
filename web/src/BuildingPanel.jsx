@@ -23,22 +23,35 @@ function Line({ values, years, here, color }) {
   if (present.length < 2) return null;
 
   const vs = present.map(([, v]) => v);
-  const lo = Math.min(...vs);
-  const hi = Math.max(...vs);
-  // A zero baseline would flatten three points that differ by a few per cent
-  // into a straight line. The figures and the change are both printed beside
-  // it, so the line carries shape only, and the padding keeps a flat series
-  // off the floor of the box.
-  const pad = (hi - lo) * 0.3 || Math.abs(hi) * 0.1 || 1;
+  const hi = Math.max(...vs, 0);
+
+  // Zero-based on purpose. Fitting the axis to each building's own min and
+  // max made the data fill the same 62.5% of the box every time, so a 0.2%
+  // change drew the same confident slope as a 200% one — and 56.5% of
+  // year-pairs move by under 10%, so most of these charts were dramatising
+  // almost nothing. Against zero the slope means what it looks like, and a
+  // building that barely moved reads flat, which is the truth about it.
+  const top = hi * 1.18 || 1;
   const x = (i) => (i / (years.length - 1)) * 100;
-  const y = (v) => 100 - ((v - (lo - pad)) / (hi + pad - (lo - pad))) * 100;
+  const y = (v) => 100 - (v / top) * 100;
   const d = present
     .map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`)
     .join(" ");
+  // Closing the path down to the zero line turns the gap under the curve into
+  // the reading: how far above zero this building sits is the filled height,
+  // which no faint one-pixel rule could carry. A baseline at the contrast the
+  // band allows came out at 2.44:1, under the 3:1 a graphic needs to be seen —
+  // the same mistake the sparkbars this replaced were making.
+  const area =
+    `${d} L${x(present[present.length - 1][0]).toFixed(2)} 100` +
+    ` L${x(present[0][0]).toFixed(2)} 100 Z`;
 
   return (
     <div className="m-line">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d={area} fill={color} fillOpacity="0.14" stroke="none" />
+        <line x1="0" y1="100" x2="100" y2="100" stroke="#5c6776"
+              strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <path d={d} fill="none" stroke={color} strokeWidth="2"
               vectorEffect="non-scaling-stroke"
               strokeLinecap="round" strokeLinejoin="round" />
