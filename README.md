@@ -153,10 +153,14 @@ city as one flat colour. Position on the ramp is the building's percentile.
 a record for that did not report in the year on screen. The darker slate is the
 basemap's own scenery, which we know nothing about and cannot click.
 
-**The basemap lags new construction.** Its tiles come from an older
-OpenStreetMap snapshot, so 210 tall buildings finished in 2024-2026 are missing
-from it — which is why `context.json` exists rather than simply letting the
-basemap draw everything over 30 m.
+**The basemap does not draw every tall building.** It has no polygon for 147 of
+the 1,419 in `context.json`, and that is not staleness — its tiles track
+OpenStreetMap within weeks. They are buildings OSM has not mapped yet: 84% were
+completed in 2022 or later, the median year is 2025, and DOB still flags 27 of
+them as under construction. DOB adds a footprint when the permit is filed, OSM
+once the building is there, and only 12 of the 147 predate 2015. That gap is
+why `context.json` exists rather than simply letting the basemap draw
+everything over 30 m.
 
 **Property names are typed by the filer.** Roughly a fifth lead with a landlord
 or managing agent's tag, so the Empire State Building files as "ESRT - Empire
