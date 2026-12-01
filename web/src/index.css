@@ -241,6 +241,7 @@ body {
    band's edge, and the year labels below use the same inset so each sits
    under its own dot rather than in the middle of a third. */
 .m-line { position: relative; height: 34px; margin: 7px 0 4px; padding: 0 6px; }
+.m-line, .lead { overflow: visible; }
 .m-line svg { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); overflow: visible; }
 .m-dot {
   position: absolute; width: 7px; height: 7px; border-radius: 50%;
@@ -248,6 +249,25 @@ body {
   background: var(--panel); border: 2px solid var(--c);
 }
 .m-dot.on { width: 9px; height: 9px; background: var(--c); }
+
+/* A 7px dot is below the 24px a pointer or finger can reliably hit, so the
+   target is widened invisibly rather than by drawing something bigger. */
+.m-dot::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.m-dot:focus-visible { outline: 2px solid #4fb3cc; outline-offset: 3px; }
+.m-dot::after {
+  content: attr(data-v);
+  position: absolute; left: 50%; bottom: calc(100% + 9px);
+  transform: translateX(-50%);
+  white-space: nowrap; pointer-events: none;
+  font-family: var(--mono); font-size: 10px; color: var(--ink);
+  background: #0d1218; border: 1px solid var(--hair); border-radius: 4px;
+  padding: 3px 6px; opacity: 0; transition: opacity .12s ease;
+  z-index: 5;
+}
+.m-dot:hover::after, .m-dot:focus-visible::after { opacity: 1; }
+/* the first and last tooltips would otherwise overhang the panel */
+.m-dot:first-of-type::after { left: 0; transform: none; }
+.m-dot:last-of-type::after { left: auto; right: 0; transform: none; }
 
 .stat { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding-top: 2px; }
 
@@ -258,8 +278,13 @@ body {
 .lead-row .m-val { font-size: 17px; }
 /* the breakdown section names whichever metric is on the map */
 .split-key .lit { color: var(--ink); font-weight: 600; }
-.m-yrs { display: flex; justify-content: space-between; padding: 0 6px; font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 1px; }
-.m-yrs span { flex: none; }
+/* Each label is centred on its own dot. Laid out with space-between the end
+   labels aligned their outer edge to the dot, not their centre, which read as
+   the last point sitting too far right. */
+.m-yrs { position: relative; height: 11px; padding: 0 6px; font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 1px; }
+/* margin-left matches the dots': both are placed against the padding
+   box, and the dots carry a 6px margin to inset them from the edge. */
+.m-yrs span { position: absolute; margin-left: 6px; transform: translateX(-50%); }
 .m-yrs span.on { color: var(--ink); }
 .delta { font-family: var(--mono); font-size: 10.5px; margin-left: 5px; font-weight: 500; }
 .delta.up { color: #ec8478; }

@@ -18,7 +18,7 @@ const fmt = (v, dp = 2) =>
  *  panel's width with preserveAspectRatio="none", which would squash a
  *  circle into an ellipse.
  */
-function Line({ values, years, here, color }) {
+function Line({ values, years, here, color, unit }) {
   const present = values.map((v, i) => [i, v]).filter(([, v]) => v !== null);
   if (present.length < 2) return null;
 
@@ -61,6 +61,10 @@ function Line({ values, years, here, color }) {
           key={years[i]}
           className={`m-dot ${i === here ? "on" : ""}`}
           style={{ left: `${x(i)}%`, top: `${y(v)}%`, "--c": color }}
+          data-v={`${years[i]}  ${fmt(v)} ${unit}`}
+          tabIndex={0}
+          role="img"
+          aria-label={`${years[i]}: ${fmt(v)} ${unit}`}
         />
       ))}
     </div>
@@ -247,10 +251,17 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                         would read as a chart that failed to draw. */}
                     {series.filter((v) => v !== null).length >= 2 && (
                       <>
-                        <Line values={series} years={years} here={here} color="#4fb3cc" />
+                        <Line values={series} years={years} here={here}
+                              color="#4fb3cc" unit={lead.unit} />
                         <div className="m-yrs">
                           {years.map((y, i) => (
-                            <span key={y} className={i === here ? "on" : ""}>{y.slice(2)}</span>
+                            <span
+                              key={y}
+                              className={i === here ? "on" : ""}
+                              style={{ left: `${(i / (years.length - 1)) * 100}%` }}
+                            >
+                              {y.slice(2)}
+                            </span>
                           ))}
                         </div>
                       </>
