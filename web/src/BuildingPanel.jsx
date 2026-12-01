@@ -18,6 +18,9 @@ const fmt = (v, dp = 2) =>
  *  panel's width with preserveAspectRatio="none", which would squash a
  *  circle into an ellipse.
  */
+const X_PAD = 2.5; // percent, so the first and last dots clear the edges
+const yearX = (i, n) => X_PAD + (i / (n - 1)) * (100 - 2 * X_PAD);
+
 function Line({ values, years, here, color, unit }) {
   const present = values.map((v, i) => [i, v]).filter(([, v]) => v !== null);
   if (present.length < 2) return null;
@@ -32,7 +35,12 @@ function Line({ values, years, here, color, unit }) {
   // almost nothing. Against zero the slope means what it looks like, and a
   // building that barely moved reads flat, which is the truth about it.
   const top = hi * 1.18 || 1;
-  const x = (i) => (i / (years.length - 1)) * 100;
+  // The SVG and the dots must share one coordinate space or they drift apart.
+  // Insetting the svg box while positioning the dots against the full width
+  // put the last dot 12px right of the line's end. So the box is full-bleed
+  // and the inset lives in the data instead: both now read the same percent
+  // of the same box. X_PAD keeps the end dots off the edges.
+  const x = (i) => X_PAD + (i / (years.length - 1)) * (100 - 2 * X_PAD);
   const y = (v) => 100 - (v / top) * 100;
   const d = present
     .map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`)
@@ -258,7 +266,7 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                             <span
                               key={y}
                               className={i === here ? "on" : ""}
-                              style={{ left: `${(i / (years.length - 1)) * 100}%` }}
+                              style={{ left: `${yearX(i, years.length)}%` }}
                             >
                               {y.slice(2)}
                             </span>
