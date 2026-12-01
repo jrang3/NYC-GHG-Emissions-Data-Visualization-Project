@@ -151,6 +151,16 @@ export default function CityMap() {
   // ~1 km cells that contain at least one building, for the adrift test
   const occupied = useRef(null);
 
+  // Every read of the basemap's building layer goes through here. The layer
+  // only exists if the basemap style had one to build it from, and querying a
+  // layer that is absent throws — which surfaced in the UI as
+  // "the layer 'context-buildings' does not exist in the map's style".
+  const queryContext = useCallback((geometry) => {
+    const m = map.current;
+    if (!m || !m.getLayer("context-buildings")) return [];
+    return m.queryRenderedFeatures(geometry, { layers: ["context-buildings"] });
+  }, []);
+
   const [year, setYear] = useState("2024");
   const [metric, setMetric] = useState(0);
   const [data, setData] = useState(null);
@@ -217,36 +227,62 @@ export default function CityMap() {
 
     map.current.on("load", () => {
       const style = map.current.getStyle();
-      const bl = style.layers.find((l) => l["source-layer"] === "building");
+      // CARTO migrated dark-matter to Protomaps tiles, which renamed everything
+      // this layer depends on. Both schemas are accepted so the map keeps working
+      // whichever is being served:
+      //
+      //     old            new
+      //     building       buildings      source-layer
+      //     render_height  height         metres, both
+      //     render_min_h.  min_height
+      //     hide_3d        -
+      //     -              kind           building | building_part | address
+      //
+      // Protomaps mixes address POINTS into the same source-layer — 4,820 of
+      // 11,631 features over Midtown — so they have to be filtered out or the
+      // extrusion tries to raise them.
+      const bl = style.layers.find((l) =>
+        ["building", "buildings"].includes(l["source-layer"])
+      );
       if (bl) {
+        const srcLayer = bl["source-layer"];
+        const proto = srcLayer === "buildings";
+        const H = proto ? "height" : "render_height";
+        const B = proto ? "min_height" : "render_min_height";
+        const real = proto
+          ? ["!=", ["get", "kind"], "address"]
+          : ["!=", ["get", "hide_3d"], true];
+
         style.layers
-          .filter((l) => l["source-layer"] === "building" && l.type === "fill")
+          .filter((l) => l["source-layer"] === srcLayer && l.type === "fill")
           .forEach((l) => map.current.setLayoutProperty(l.id, "visibility", "none"));
         map.current.addLayer({
           id: "context-buildings",
           type: "fill-extrusion",
           source: bl.source,
-          "source-layer": "building",
+          "source-layer": srcLayer,
           minzoom: 12,
           filter: BASEMAP_ONLY
-            ? ["!=", ["get", "hide_3d"], true]
+            ? real
             : [
                 "all",
-                ["!=", ["get", "hide_3d"], true],
-                ["<", ["coalesce", ["get", "render_height"], 8], CONTEXT_MAX_HEIGHT],
+                real,
+                ["<", ["coalesce", ["get", H], 8], CONTEXT_MAX_HEIGHT],
               ],
           paint: {
             "fill-extrusion-color": `rgb(${CONTEXT_FILL.join(",")})`,
-            "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
-            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+            "fill-extrusion-height": ["coalesce", ["get", H], 8],
+            "fill-extrusion-base": ["coalesce", ["get", B], 0],
             "fill-extrusion-opacity": 0.9,
           },
         });
+      } else {
+        // Nothing to hide and nothing to draw. Say so once rather than letting
+        // every later query throw into the error banner.
+        console.warn("basemap has no building layer; context buildings disabled");
       }
       map.current.on("mousemove", (e) => {
-        const hit = map.current.queryRenderedFeatures(e.point, {
-          layers: ["context-buildings"],
-        });
+        const hit = queryContext(e.point);
         setContextHover(hit.length ? { x: e.point.x, y: e.point.y } : null);
       });
       map.current.on("mouseout", () => setContextHover(null));
@@ -256,14 +292,14 @@ export default function CityMap() {
         const pt = map.current.project([-73.98599, 40.74858]); // Empire State
         if (pt.x < 0 || pt.y < 0 || pt.x > c.clientWidth || pt.y > c.clientHeight) return;
         const pad = 26;
-        const hits = map.current.queryRenderedFeatures(
-          [[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]],
-          { layers: ["context-buildings"] }
-        );
+        const hits = queryContext([
+          [pt.x - pad, pt.y - pad],
+          [pt.x + pad, pt.y + pad],
+        ]);
         holder.current.dataset.esb = JSON.stringify(
           hits.slice(0, 14).map((f) => ({
-            h: f.properties.render_height,
-            base: f.properties.render_min_height,
+            h: f.properties.height ?? f.properties.render_height,
+            base: f.properties.min_height ?? f.properties.render_min_height,
             id: f.id,
           }))
         );
@@ -528,9 +564,7 @@ export default function CityMap() {
             map.current?.once("idle", () => {
               const m = map.current;
               if (!m || !m.getLayer("context-buildings")) return;
-              const here = m.queryRenderedFeatures(m.project(geocoded.lonlat), {
-                layers: ["context-buildings"],
-              });
+              const here = queryContext(m.project(geocoded.lonlat));
               if (here.length) return;
               setNotice(
                 `The city has no building outline recorded at ${geocoded.label}. ` +
