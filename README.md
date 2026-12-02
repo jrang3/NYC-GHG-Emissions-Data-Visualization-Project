@@ -136,11 +136,17 @@ Opening the Overpass URL in a browser returns `406 Not Acceptable`; it is an API
 that needs a query, not a page.
 
 **4. NYC GeoSearch — address lookup, at runtime**
-<https://geosearch.planninglabs.nyc/>
+API: `https://geosearch.planninglabs.nyc/v2/autocomplete?text=<address>`
+Docs: <https://github.com/NYCPlanning/labs-geosearch-docs>
 
 The only live call the app makes. Turns typed text into a coordinate and a BIN,
 which is how searching an address finds a building whose filed name is spelled
 differently. Free, no API key, and it does go down.
+
+The service outlived the team that built it. `planninglabs.nyc` no longer
+resolves and neither does the `/docs/` path on the API host, so the GitHub
+repository above is what is left of the documentation. The endpoint itself
+still answers, which is the part the app depends on.
 
 **5. CARTO dark-matter basemap** — <https://carto.com/basemaps/>
 The streets, labels and grey scenery buildings. Also derived from OpenStreetMap.
