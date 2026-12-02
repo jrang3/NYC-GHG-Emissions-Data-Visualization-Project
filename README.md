@@ -8,6 +8,15 @@ opens its full record for 2022, 2023 and 2024.
 Everything is static — a folder of JSON files and a React app. There is no
 server and no database at runtime.
 
+**Live at <https://nyc-ghg-emissions.vercel.app>**
+
+![The map zoomed to midtown Manhattan. Buildings are extruded in 3D and
+coloured from light blue through purple to deep red by emissions percentile;
+the Empire State Building is picked out in green, and the side panel shows its
+2024 total of 16,678 t CO2e, a three-year trend line, its 99.7th-percentile
+rank, and the split between direct and indirect
+emissions.](docs/screenshot.png)
+
 ---
 
 ## Running it
