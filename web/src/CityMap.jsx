@@ -6,6 +6,7 @@ import { PolygonLayer } from "@deck.gl/layers";
 import BuildingPanel from "./BuildingPanel.jsx";
 import SearchBox from "./SearchBox.jsx";
 import { METRICS, RAMP, NO_DATA, CONTEXT_FILL, colorFor } from "./scale.js";
+import { unpackRings } from "./rings.js";
 import { displayName } from "./names";
 
 const BASEMAP = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
@@ -177,6 +178,11 @@ export default function CityMap() {
   // OSM building names, so a landmark can be searched by the name people call
   // it rather than only by its street address.
   const [placeNames, setPlaceNames] = useState(null);
+  // Bumped when details.json has been folded into the building records.
+  // The merge mutates records in place — see the loader — so nothing React
+  // watches would otherwise change, and an open panel would sit on the "—"
+  // placeholders until something else happened to re-render it.
+  const [, setDetailsIn] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [hover, setHover] = useState(null);
   // Hovering a basemap building — one we never drew. Without this, a whole
@@ -351,19 +357,25 @@ export default function CityMap() {
   }, []);
 
   // ---- data, once ----------------------------------------------------------
+  // Two waves, because these five files used to sit in one Promise.all and
+  // the map waited on the slowest of them. Only the first two decide whether
+  // anything can be drawn at all; the other three answer questions a viewer
+  // can only ask by clicking, searching or looking at the skyline, none of
+  // which they can do before the city is on screen. Splitting the wait takes
+  // the blocking payload from 13.8 MB to 5.0 MB over the wire.
   useEffect(() => {
+    let live = true;
+    const optional = (url) =>
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : []))
+        .catch(() => []);
+
     Promise.all([
       fetch("/buildings.json").then((r) => r.json()),
-      fetch("/footprints.json").then((r) => r.json()),
-      // optional: the map works without it, just with plainer towers
-      fetch("/parts.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      fetch("/context.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      fetch("/names.json").then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      fetch("/footprints.json").then((r) => r.json()).then(unpackRings),
     ])
-      .then(([b, f, pr, tc, nm]) => {
-        setParts(pr);
-        setTallContext(tc);
-        setPlaceNames(nm);
+      .then(([b, f]) => {
+        if (!live) return;
         const cells = new Set();
         for (const shape of f) {
           const [lon, lat] = shape.ring[0];
@@ -372,8 +384,34 @@ export default function CityMap() {
         occupied.current = cells;
         setData(b);
         setFootprints(f);
+
+        // ---- second wave: everything behind a click ----------------------
+        optional("/parts.json").then((pr) => live && setParts(unpackRings(pr)));
+        optional("/context.json").then((tc) => live && setTallContext(unpackRings(tc)));
+        optional("/names.json").then((nm) => live && setPlaceNames(nm));
+        optional("/details.json").then((rows) => {
+          if (!live || !rows.length) return;
+          // Merged into the records the panel already reads rather than
+          // passed down beside them. Every consumer of a year record wants
+          // the whole record, and threading a second source through the panel
+          // would put the split — an artefact of how the bytes travel — into
+          // the shape of the data.
+          const index = new Map(b.buildings.map((x) => [x.id, x]));
+          for (const d of rows) {
+            const target = index.get(d.id);
+            if (!target) continue;
+            for (const year in d.years) {
+              if (target.years[year]) Object.assign(target.years[year], d.years[year]);
+            }
+          }
+          setDetailsIn(true);
+        });
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => live && setError(String(e)));
+
+    return () => {
+      live = false;
+    };
   }, []);
 
   const byId = useMemo(() => {

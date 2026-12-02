@@ -37,6 +37,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from rings import pack
+
 
 def ssl_context():
     """python.org builds on macOS ship without a usable CA bundle."""
@@ -202,7 +204,9 @@ def main():
         )
 
     out = [{"bin": b, "parts": parts} for b, parts in sorted(owned.items())]
-    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    # Rings go out delta-encoded; see pipeline/rings.py for why, and
+    # web/src/rings.js for the decoder that must stay in step.
+    OUT.write_text(json.dumps(pack(out), separators=(",", ":")))
 
     total_parts = sum(len(p["parts"]) for p in out)
     print()

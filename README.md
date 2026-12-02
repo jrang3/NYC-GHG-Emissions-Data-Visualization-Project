@@ -51,7 +51,7 @@ re-run is cheap. Stages 3-6 talk to public APIs and take a few minutes each.
 
 ```bash
 python3 pipeline/build_db.py              # CSV      -> pipeline/ll84.db
-python3 pipeline/export.py                # database -> web/public/buildings.json
+python3 pipeline/export.py                # database -> buildings.json + details.json
 python3 pipeline/fetch_footprints.py      # DOB      -> web/public/footprints.json
 python3 pipeline/fetch_building_parts.py  # OSM      -> web/public/parts.json
 python3 pipeline/fetch_tall_context.py    # DOB+OSM  -> web/public/context.json
@@ -67,13 +67,33 @@ python.org builds on macOS ship without a usable CA bundle.
 
 ### What each file is
 
-| File | MB | Holds | From |
-|---|---|---|---|
-| `buildings.json` | 25.4 | 34,725 properties: emissions, percentiles, benchmarks | LL84 |
-| `footprints.json` | 27.3 | 49,986 outlines with roof heights | DOB |
-| `parts.json` | 2.9 | 11,586 setback slabs on 2,013 buildings | OSM |
-| `context.json` | 0.9 | 1,419 tall buildings that file nothing | DOB + OSM |
-| `names.json` | 0.9 | 17,033 building names, for search | OSM |
+| File | MB | Wire | Holds | From |
+|---|---|---|---|---|
+| `buildings.json` | 11.5 | 2.2 | 34,725 properties: position, identity, percentile | LL84 |
+| `footprints.json` | 10.3 | 3.0 | 49,986 outlines with roof heights | DOB |
+| `details.json` | 13.8 | 2.9 | the same 34,725 properties' panel figures | LL84 |
+| `parts.json` | 1.3 | 0.3 | 11,586 setback slabs on 2,013 buildings | OSM |
+| `names.json` | 0.9 | 0.3 | 17,033 building names, for search | OSM |
+| `context.json` | 0.3 | 0.1 | 1,419 tall buildings that file nothing | DOB + OSM |
+
+"Wire" is what a host serving brotli actually sends. The first two files are
+the only ones the map blocks on — 5.2 MB — and the rest arrive behind them
+while the city is already on screen. Two things get them there:
+
+**Rings are delta-encoded.** A vertex is stored as an integer offset from the
+one before in millionths of a degree, not as absolute degrees. Six-decimal
+coordinates written longhand are long, near-identical tokens whose only
+differing digits sit at the end, which is the case LZ77 handles worst; offsets
+are two- and three-digit numbers. Footprints went 6.75 MB -> 2.97 MB on the
+wire. The transform is exact, not a simplification — `pipeline/rings.py`
+explains it and `web/src/rings.js` reverses it on load.
+
+**The panel's numbers ship separately.** Tonnages, ENERGY STAR, EUI and fuel
+splits are 69% of what `buildings.json` used to be, they compress badly
+because they are per-building measurements, and nobody can see them without
+first clicking a building. They are fetched after the first paint and merged
+into the records in place, so until they land a panel reads "—" rather than
+breaking.
 
 ---
 
@@ -191,6 +211,7 @@ five carry a share-alike condition, so the distinction matters if you fork this:
 | File | Source | Terms |
 |---|---|---|
 | `buildings.json` | LL84 disclosure + DOB footprints | NYC Open Data |
+| `details.json` | LL84 disclosure | NYC Open Data |
 | `footprints.json` | DOB Building Footprints | NYC Open Data |
 | `context.json` | DOB Building Footprints | NYC Open Data |
 | `parts.json` | OpenStreetMap, via Overpass | **ODbL 1.0** |

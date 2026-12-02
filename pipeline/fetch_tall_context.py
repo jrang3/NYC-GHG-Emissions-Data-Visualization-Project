@@ -33,6 +33,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from rings import pack
+
 # Stage 4 already knows how to read Overpass geometry and test containment;
 # duplicating that here would mean two matchers to keep honest.
 from fetch_building_parts import fetch_parts, height_of, inside
@@ -197,7 +199,9 @@ def main():
 
     attach_parts(out)
     out.sort(key=lambda r: -r["h"])
-    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    # Rings go out delta-encoded; see pipeline/rings.py for why, and
+    # web/src/rings.js for the decoder that must stay in step.
+    OUT.write_text(json.dumps(pack(out), separators=(",", ":")))
 
     heights = sorted(r["h"] for r in out)
     print()

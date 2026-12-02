@@ -3,7 +3,9 @@
 // Kept out of the map component so the panel can colour its percentile figure
 // from exactly the same ramp the buildings use.
 
-// Index matches the `m` / `band` / `pct` arrays in buildings.json.
+// Index matches the `pct` array in buildings.json and the `m` array in
+// details.json.  (`band` used to sit alongside them; nothing ever read it,
+// so the export stopped emitting it.)
 //
 // `rank` is the phrase for "percentile citywide for ___". It is a separate
 // field rather than the label plus "emissions", because two of the four read

@@ -1,6 +1,22 @@
 """
 Stage 2 — clean the SQLite table and export the static files the app loads.
 
+Writes two files, split by when the app needs them:
+
+  buildings.json  everything required to draw and search the map — position,
+                  identity, and the percentile each metric ranks at. Blocking:
+                  nothing renders until it lands.
+  details.json    the numbers only the detail panel shows — tonnages, ENERGY
+                  STAR, EUI, fuel splits, the report date. Fetched after the
+                  map is already on screen and merged into the records in
+                  place, because a viewer cannot open a panel before there is
+                  a map to click.
+
+Keeping them together cost 6.00 MB on the critical path against 2.00 MB split,
+and the panel's half is high-entropy per-building measurement that compresses
+badly however it is arranged — the only way to stop paying for it up front is
+not to ask for it up front.
+
 Applies the filters worked out from the data:
   * drop child rows whose parent files separately in the same year
     (11.6% / 19.1% / 17.6% of the reported citywide total by year)
@@ -87,13 +103,6 @@ def clean_rows(db):
     return kept, dropped
 
 
-def band(metric, value):
-    """Which colour band a value falls in for its own metric (0 = lowest)."""
-    if value is None:
-        return None
-    return bisect.bisect_right(BREAKPOINTS[metric], value)
-
-
 def percentile(pool, value):
     """Share of buildings that year scoring strictly lower, 0-100."""
     if value is None or not pool:
@@ -116,7 +125,7 @@ def main():
     # parent_name was dropped from the table; resolve it from the parent id
     names = {r["property_id"]: r["property_name"] for r in rows}
 
-    buildings, stats = {}, {}
+    buildings, details, stats = {}, {}, {}
     for year in YEARS:
         yearly = [r for r in rows if r["calendar_year"] == year]
         stats[year] = {
@@ -135,7 +144,6 @@ def main():
                 "address": r["address"],
                 "zip": r["postal_code"],
                 "borough": r["borough"],
-                "nta": r["nta"],
                 "type": r["property_type"],
                 "built": r["year_built"],
                 "years": {},
@@ -143,12 +151,17 @@ def main():
             # latest year wins for fields that can change
             b["gfa"] = round(r["gfa"])
             b["parent"] = names.get(r["parent_id"])
-            # band and pct are arrays parallel to `m`, one entry per metric,
-            # because each visualisation ranks and colours on its own scale
+            # pct is an array parallel to METRICS, because each metric ranks
+            # on its own scale. It is the one year-level field the map itself
+            # needs — it picks every polygon's colour — so it stays here while
+            # the rest of the year record moves to details.json.
             b["years"][str(year)] = {
-                "m": [None if r[k] is None else round(r[k], 2) for k in METRICS],
-                "band": [band(k, r[k]) for k in METRICS],
                 "pct": [percentile(pools[(k, year)], r[k]) for k in METRICS],
+            }
+
+            d = details.setdefault(r["property_id"], {"id": r["property_id"], "years": {}})
+            d["years"][str(year)] = {
+                "m": [None if r[k] is None else round(r[k], 2) for k in METRICS],
                 "star": r["energy_star"],
                 "eui": r["site_eui"],
                 "eui_med": r["national_median_eui"],
@@ -177,20 +190,26 @@ def main():
         "buildings": out,
     }
 
-    # One file, uncompressed. A BIN -> property index used to ship alongside
-    # this, but it is reconstructible from the `bins` arrays in ~20 ms, so the
-    # app builds it on load rather than downloading 872 KB of derived data.
-    # Not gzipped either: every real host compresses JSON in transit, and a
-    # committed .gz just drifts out of sync with the file beside it.
+    # Uncompressed. A BIN -> property index used to ship alongside this, but
+    # it is reconstructible from the `bins` arrays in ~20 ms, so the app builds
+    # it on load rather than downloading 872 KB of derived data. Not gzipped
+    # either: every real host compresses JSON in transit, and a committed .gz
+    # just drifts out of sync with the file beside it.
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     raw = OUT_DIR / "buildings.json"
     raw.write_text(json.dumps(payload, separators=(",", ":")))
+
+    deferred = OUT_DIR / "details.json"
+    deferred.write_text(json.dumps(
+        sorted(details.values(), key=lambda d: d["id"]), separators=(",", ":")))
     print(f"kept       {len(rows):,} property-years -> {len(out):,} distinct buildings")
     print(f"           {all_three:,} present in all three years")
     print("dropped   " + "  ".join(f"{k}={v:,}" for k, v in dropped.items()))
     bins = sum(len(b["bins"]) for b in out)
     print(f"           {bins:,} BINs across those buildings")
-    print(f"wrote      {raw.relative_to(ROOT)}  {raw.stat().st_size / 1e6:.2f} MB")
+    print(f"wrote      {raw.relative_to(ROOT)}  {raw.stat().st_size / 1e6:.2f} MB  (blocking)")
+    print(f"wrote      {deferred.relative_to(ROOT)}  "
+          f"{deferred.stat().st_size / 1e6:.2f} MB  (deferred)")
     for y in YEARS:
         s = stats[y]
         print(f"  CY{y}  n={s['buildings']:,}  total={s['total_ghg']:,} t  "

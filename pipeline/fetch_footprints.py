@@ -22,6 +22,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from rings import pack
+
 
 def ssl_context():
     """python.org builds on macOS ship without a usable CA bundle, so an
@@ -148,7 +150,9 @@ def main():
             "ring": ring,
         })
 
-    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    # Rings go out delta-encoded; see pipeline/rings.py for why, and
+    # web/src/rings.js for the decoder that must stay in step.
+    OUT.write_text(json.dumps(pack(out), separators=(",", ":")))
     matched = len(out)
     props = len({r["id"] for r in out})
     heights = [r["h"] for r in out if r["h"]]

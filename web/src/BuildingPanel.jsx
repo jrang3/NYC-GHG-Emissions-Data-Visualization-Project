@@ -227,7 +227,11 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
               // and they are not: per ft² departs from total's shape in 58.6%
               // of year-pairs, because reported floor area moves between
               // filings.
-              const at = (i) => years.map((y) => building.years[y]?.m[i] ?? null);
+              // `m` is optional chained because it rides in details.json, which
+              // lands a beat after the map does. Before it arrives `at` yields
+              // nulls, the line renders nothing and every figure reads "—",
+              // which is the same state a building with no filing shows.
+              const at = (i) => years.map((y) => building.years[y]?.m?.[i] ?? null);
               const here = years.indexOf(year);
               const lead = METRICS[metric];
               const series = at(metric);
@@ -403,8 +407,8 @@ export default function BuildingPanel({ building, year, metric, years, hasShape 
                 is what ties the two sections together. */}
             <h3 className="s-title">Where the GHG emissions come from</h3>
             {(() => {
-              const direct = rec.m[2] ?? 0;
-              const indirect = rec.m[3] ?? 0;
+              const direct = rec.m?.[2] ?? 0;
+              const indirect = rec.m?.[3] ?? 0;
               const total = direct + indirect || 1;
               return (
                 <>
