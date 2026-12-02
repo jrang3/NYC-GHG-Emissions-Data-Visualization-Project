@@ -167,3 +167,38 @@ or managing agent's tag, so the Empire State Building files as "ESRT - Empire
 State Building". Only all-caps prefixes are stripped for display, in
 `web/src/names.js`; title-case ones are left alone because at that casing a tag
 is indistinguishable from a development's actual name.
+
+---
+
+## Licence and attribution
+
+**The code is MIT licensed** — see [LICENSE](LICENSE). That covers `pipeline/`,
+`web/src/`, the build config and this README.
+
+**The data files in `web/public/` are not the project's to relicense.** They are
+redistributed under the terms of the bodies that published them, and two of the
+five carry a share-alike condition, so the distinction matters if you fork this:
+
+| File | Source | Terms |
+|---|---|---|
+| `buildings.json` | LL84 disclosure + DOB footprints | NYC Open Data |
+| `footprints.json` | DOB Building Footprints | NYC Open Data |
+| `context.json` | DOB Building Footprints | NYC Open Data |
+| `parts.json` | OpenStreetMap, via Overpass | **ODbL 1.0** |
+| `names.json` | OpenStreetMap, via Overpass | **ODbL 1.0** |
+
+`parts.json` and `names.json` are derived databases under the
+[Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/):
+© OpenStreetMap contributors. Redistributing them, or anything derived from
+them, means carrying that attribution and keeping the derived database under
+ODbL. The other three are City of New York data, published through NYC Open
+Data under the
+[city's Terms of Use](https://www.nyc.gov/home/terms-of-use.page), which permit
+reuse and redistribution. The LL84 data dictionary in the project root is a City
+publication, included unchanged.
+
+Nothing fetched at runtime is redistributed here: the CARTO dark-matter basemap
+is loaded from CARTO's CDN under
+[their basemap terms](https://carto.com/basemaps/) and credits itself and
+OpenStreetMap through MapLibre's attribution control, and NYC GeoSearch is
+queried live without storing anything.
