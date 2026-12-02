@@ -69,22 +69,24 @@ python.org builds on macOS ship without a usable CA bundle.
 
 | File | MB | Wire | Holds | From |
 |---|---|---|---|---|
-| `buildings.json` | 11.5 | 2.2 | 34,725 properties: position, identity, percentile | LL84 |
-| `footprints.json` | 10.3 | 3.0 | 49,986 outlines with roof heights | DOB |
-| `details.json` | 13.8 | 2.9 | the same 34,725 properties' panel figures | LL84 |
-| `parts.json` | 1.3 | 0.3 | 11,586 setback slabs on 2,013 buildings | OSM |
+| `buildings.json` | 11.5 | 2.5 | 34,725 properties: position, identity, percentile | LL84 |
+| `footprints.json` | 10.3 | 3.6 | 49,986 outlines with roof heights | DOB |
+| `details.json` | 13.8 | 3.3 | the same 34,725 properties' panel figures | LL84 |
+| `parts.json` | 1.3 | 0.4 | 11,586 setback slabs on 2,013 buildings | OSM |
 | `names.json` | 0.9 | 0.3 | 17,033 building names, for search | OSM |
 | `context.json` | 0.3 | 0.1 | 1,419 tall buildings that file nothing | DOB + OSM |
 
-"Wire" is what a host serving brotli actually sends. The first two files are
-the only ones the map blocks on — 5.2 MB — and the rest arrive behind them
-while the city is already on screen. Two things get them there:
+"Wire" is measured off the deployment, not calculated: it is what Vercel's
+brotli actually put on the network. The first two files are the only ones the
+map blocks on — 6.2 MB, down from 14.1 MB when all five loaded together — and
+the rest arrive behind them while the city is already on screen. Two things
+got them there:
 
 **Rings are delta-encoded.** A vertex is stored as an integer offset from the
 one before in millionths of a degree, not as absolute degrees. Six-decimal
 coordinates written longhand are long, near-identical tokens whose only
 differing digits sit at the end, which is the case LZ77 handles worst; offsets
-are two- and three-digit numbers. Footprints went 6.75 MB -> 2.97 MB on the
+are two- and three-digit numbers. Footprints went 6.9 MB -> 3.6 MB on the
 wire. The transform is exact, not a simplification — `pipeline/rings.py`
 explains it and `web/src/rings.js` reverses it on load.
 
