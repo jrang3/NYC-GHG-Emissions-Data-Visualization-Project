@@ -206,6 +206,11 @@ is indistinguishable from a development's actual name.
 **The code is MIT licensed** — see [LICENSE](LICENSE). That covers `pipeline/`,
 `web/src/`, the build config and this README.
 
+That file is the plain MIT text and nothing else, deliberately: GitHub and
+most licence scanners match it by comparing against the canonical wording, and
+an extra paragraph appended to it is enough to make them give up and report
+the repository as unlicensed. The scope lives here instead.
+
 **The data files in `web/public/` are not the project's to relicense.** They are
 redistributed under the terms of the bodies that published them, and two of the
 five carry a share-alike condition, so the distinction matters if you fork this:
