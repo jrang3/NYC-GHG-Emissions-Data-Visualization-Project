@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="NYC Building Emissions">
+  <!-- Three extruded buildings carrying the map's own percentile ramp.
+       The gradient is in user space, not per-bar, so colour tracks HEIGHT
+       across the whole icon the way it does across the city: a short
+       building is blue to its roof, only the tall one reaches the deep red.
+       Per-bar gradients would have painted every building the full ramp and
+       said the opposite. -->
+  <defs>
+    <linearGradient id="ramp" gradientUnits="userSpaceOnUse" x1="0" y1="27" x2="0" y2="6">
+      <stop offset="0" stop-color="#7fceff"/>
+      <stop offset="0.2" stop-color="#a599ff"/>
+      <stop offset="0.4" stop-color="#b967eb"/>
+      <stop offset="0.6" stop-color="#b83c9f"/>
+      <stop offset="0.8" stop-color="#a31b51"/>
+      <stop offset="1" stop-color="#7e0e06"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="#11141a"/>
+  <g fill="url(#ramp)">
+    <rect x="4" y="19" width="6" height="8" rx="1"/>
+    <rect x="13" y="13" width="6" height="14" rx="1"/>
+    <rect x="22" y="6" width="6" height="21" rx="1"/>
+  </g>
+</svg>
